@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AccidentIQ — India Road Safety Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  window.BACKEND_URL = 'http://127.0.0.1:8000';
+  window.ORS_KEY = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImQ2ZTJkOWJlYzJjYTQxZGE4NzVhMGRhYmY1NmM0M2EzIiwiaCI6Im11cm11cjY0In0=';
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#07090f;--surface:rgba(255,255,255,0.04);--surface2:rgba(255,255,255,0.07);
+  --border:rgba(255,255,255,0.09);--border2:rgba(255,255,255,0.16);
+  --text:#e8eeff;--muted:rgba(180,195,255,0.55);--accent:#3b82f6;
+  --red:#ef4444;--orange:#f97316;--amber:#f59e0b;--green:#10b981;--teal:#06b6d4;
+  --blur:blur(20px);--r:16px;
+  --font-display:'Syne',sans-serif;--font-body:'DM Sans',sans-serif;
+}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font-body)}
+.bg-layer{position:fixed;inset:0;z-index:0;background:linear-gradient(160deg,rgba(7,9,15,0.97) 0%,rgba(7,9,15,1) 100%)}
+.bg-layer::after{content:'';position:absolute;inset:0;background:
+  radial-gradient(ellipse 70% 50% at 20% -10%,rgba(59,130,246,0.13) 0%,transparent 55%),
+  radial-gradient(ellipse 50% 40% at 80% 110%,rgba(16,185,129,0.09) 0%,transparent 50%),
+  radial-gradient(ellipse 40% 60% at 50% 50%,rgba(239,68,68,0.05) 0%,transparent 55%)}
+.app{position:relative;z-index:1;display:flex;height:100vh;overflow:hidden}
+.sidebar{width:220px;flex-shrink:0;background:rgba(5,7,14,0.92);backdrop-filter:var(--blur);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:1.5rem 1rem}
+.logo{font-family:var(--font-display);font-size:1.25rem;font-weight:800;background:linear-gradient(135deg,#3b82f6,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:0.2rem}
+.logo-sub{font-size:0.62rem;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:2rem}
+.nav-label{font-size:0.62rem;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.6rem;padding:0 0.5rem}
+.nav-item{display:flex;align-items:center;gap:0.65rem;padding:0.65rem 0.75rem;border-radius:10px;font-size:0.875rem;font-weight:500;color:var(--muted);cursor:pointer;transition:all .2s;margin-bottom:0.25rem}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:linear-gradient(135deg,rgba(59,130,246,0.2),rgba(6,182,212,0.1));color:#93c5fd;border:1px solid rgba(59,130,246,0.25)}
+.nav-item .icon{font-size:1rem;width:20px;text-align:center}
+.sidebar-footer{margin-top:auto;padding-top:1rem;border-top:1px solid var(--border)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;margin-right:6px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.status-text{font-size:0.72rem;color:var(--muted)}
+.main{flex:1;overflow-y:auto;padding:1.5rem;display:flex;flex-direction:column;gap:1.2rem}
+.main::-webkit-scrollbar{width:4px}
+.main::-webkit-scrollbar-thumb{background:rgba(59,130,246,0.3);border-radius:2px}
+.page{display:none}.page.active{display:contents}
+.page-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.page-title{font-family:var(--font-display);font-size:1.6rem;font-weight:800;background:linear-gradient(135deg,#e8eeff 0%,#93c5fd 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.page-sub{font-size:0.8rem;color:var(--muted);margin-top:0.15rem}
+.api-badge{display:flex;align-items:center;gap:0.4rem;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.25);border-radius:20px;padding:0.3rem 0.8rem;font-size:0.72rem;color:#6ee7b7;font-weight:600;letter-spacing:0.05em}
+.glass{background:rgba(8,12,24,0.6);backdrop-filter:var(--blur);border:1px solid var(--border);border-radius:var(--r);position:relative;overflow:hidden}
+.glass::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.12),transparent)}
+.card-title{font-family:var(--font-display);font-size:0.85rem;font-weight:700;color:var(--text);display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem}
+.card-title .bar{width:3px;height:1em;border-radius:2px;background:linear-gradient(180deg,#3b82f6,#06b6d4);flex-shrink:0}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+.kpi{padding:1.2rem 1.4rem;border-radius:var(--r);position:relative;overflow:hidden;background:rgba(8,12,24,0.65);border:1px solid var(--border);transition:transform .2s,box-shadow .2s;cursor:default}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,0.4)}
+.kpi::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;border-radius:0 0 var(--r) var(--r)}
+.kpi.blue::after{background:linear-gradient(90deg,transparent,#3b82f6,transparent)}
+.kpi.teal::after{background:linear-gradient(90deg,transparent,#06b6d4,transparent)}
+.kpi.red::after{background:linear-gradient(90deg,transparent,#ef4444,transparent)}
+.kpi.green::after{background:linear-gradient(90deg,transparent,#10b981,transparent)}
+.kpi-icon{font-size:1.4rem;margin-bottom:0.5rem;display:block}
+.kpi-label{font-size:0.65rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:0.2rem;font-weight:600}
+.kpi-val{font-family:var(--font-display);font-size:1.8rem;font-weight:700;line-height:1}
+.kpi.blue .kpi-val{color:#93c5fd}.kpi.teal .kpi-val{color:#67e8f9}.kpi.red .kpi-val{color:#fca5a5}.kpi.green .kpi-val{color:#6ee7b7}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.grid-map{display:grid;grid-template-columns:1.4fr 1fr;gap:1rem;align-items:start}
+.map-container{padding:1.2rem;display:flex;flex-direction:column;gap:0.8rem}
+.map-search{display:flex;gap:0.6rem}
+.search-input{flex:1;background:rgba(255,255,255,0.06);border:1px solid var(--border2);border-radius:10px;padding:0.5rem 0.8rem;color:var(--text);font-size:0.85rem;font-family:var(--font-body);outline:none;transition:border .2s}
+.search-input:focus{border-color:rgba(59,130,246,0.5)}
+.search-input::placeholder{color:var(--muted)}
+.search-btn{padding:0.5rem 1rem;border-radius:10px;border:none;cursor:pointer;background:linear-gradient(135deg,#3b82f6,#06b6d4);color:white;font-size:0.82rem;font-weight:700;font-family:var(--font-display);transition:all .2s}
+.search-btn:hover{box-shadow:0 4px 16px rgba(59,130,246,0.4);transform:translateY(-1px)}
+.loc-panel{padding:1.2rem;display:flex;flex-direction:column;gap:0.8rem}
+.loc-name{font-family:var(--font-display);font-size:1.15rem;font-weight:800;color:#93c5fd;margin-bottom:0.2rem}
+.loc-stats{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem}
+.loc-stat{background:rgba(255,255,255,0.04);border-radius:10px;padding:0.7rem 0.9rem;text-align:center}
+.loc-stat-val{font-family:var(--font-display);font-size:1.2rem;font-weight:700;color:var(--text)}
+.loc-stat-lbl{font-size:0.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em}
+.weather-chip{display:flex;align-items:center;gap:0.5rem;background:rgba(6,182,212,0.1);border:1px solid rgba(6,182,212,0.2);border-radius:20px;padding:0.4rem 0.9rem;font-size:0.8rem;color:#67e8f9}
+.divider{height:1px;background:linear-gradient(90deg,transparent,var(--border2),transparent);margin:0.2rem 0}
+.chart-container{padding:1.2rem;padding-top:0.8rem}
+.chart-wrap{position:relative;width:100%}
+.chart-wrap canvas{border-radius:8px}
+.route-layout{display:grid;grid-template-columns:1fr 380px;gap:1rem;height:calc(100vh - 6rem);min-height:0}
+.map-panel{border-radius:var(--r);overflow:hidden;position:relative;background:#0d1424;border:1px solid var(--border)}
+#orsRouteMap{width:100%;height:100%;border-radius:var(--r)}
+.map-loading{position:absolute;inset:0;z-index:20;background:rgba(7,9,15,0.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;flex-direction:column;gap:0.8rem;border-radius:var(--r);pointer-events:none}
+.map-loading.show{display:flex}
+.route-sidebar{display:flex;flex-direction:column;gap:0.8rem;overflow-y:auto;height:100%}
+.route-sidebar::-webkit-scrollbar{width:3px}
+.route-sidebar::-webkit-scrollbar-thumb{background:rgba(59,130,246,0.3);border-radius:2px}
+.input-group{padding:1rem}
+.input-label{font-size:0.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.35rem;font-weight:600}
+.route-input{width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--border2);border-radius:10px;padding:0.55rem 0.8rem;color:var(--text);font-size:0.85rem;font-family:var(--font-body);outline:none;transition:border .2s;margin-bottom:0.7rem}
+.route-input:focus{border-color:rgba(59,130,246,0.5)}
+.route-input::placeholder{color:var(--muted)}
+.input-row{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem}
+.route-select{width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--border2);border-radius:10px;padding:0.55rem 0.8rem;color:var(--text);font-size:0.82rem;font-family:var(--font-body);outline:none;cursor:pointer;-webkit-appearance:none;appearance:none}
+.route-select option{background:#0d1424;color:var(--text)}
+.find-btn{width:100%;padding:0.7rem;border:none;border-radius:12px;cursor:pointer;background:linear-gradient(135deg,#3b82f6,#06b6d4);color:white;font-family:var(--font-display);font-weight:700;font-size:0.9rem;letter-spacing:0.03em;transition:all .2s;box-shadow:0 4px 20px rgba(59,130,246,0.25);display:flex;align-items:center;justify-content:center;gap:0.5rem}
+.find-btn:hover{box-shadow:0 6px 28px rgba(59,130,246,0.45);transform:translateY(-1px)}
+.find-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+.route-card{margin:0 0.8rem;border-radius:14px;padding:1rem 1.1rem;backdrop-filter:blur(14px);transition:transform .2s,box-shadow .2s;cursor:pointer;border:1px solid transparent}
+.route-card:hover{transform:translateY(-2px)}
+.route-card.green-card{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.28)}
+.route-card.yellow-card{background:rgba(245,158,11,0.09);border-color:rgba(245,158,11,0.28)}
+.route-card.red-card{background:rgba(239,68,68,0.09);border-color:rgba(239,68,68,0.28)}
+.route-card.active-card.green-card{border-color:rgba(16,185,129,0.75);box-shadow:0 0 28px rgba(16,185,129,0.3)}
+.route-card.active-card.yellow-card{border-color:rgba(245,158,11,0.75);box-shadow:0 0 28px rgba(245,158,11,0.3)}
+.route-card.active-card.red-card{border-color:rgba(239,68,68,0.75);box-shadow:0 0 28px rgba(239,68,68,0.3)}
+.route-badge{display:inline-flex;align-items:center;gap:0.3rem;padding:0.18rem 0.6rem;border-radius:20px;font-size:0.62rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.5rem}
+.badge-safe{background:rgba(16,185,129,0.18);color:#6ee7b7;border:1px solid rgba(16,185,129,0.3)}
+.badge-med{background:rgba(245,158,11,0.18);color:#fcd34d;border:1px solid rgba(245,158,11,0.3)}
+.badge-high{background:rgba(239,68,68,0.18);color:#fca5a5;border:1px solid rgba(239,68,68,0.3)}
+.badge-rec{background:rgba(59,130,246,0.2);color:#93c5fd;border:1px solid rgba(59,130,246,0.4);font-size:0.62rem;padding:0.18rem 0.6rem;border-radius:20px;font-weight:700}
+.route-name{font-family:var(--font-display);font-size:0.88rem;font-weight:700;color:var(--text);margin-bottom:0.5rem}
+.route-meta{display:flex;gap:1rem;font-size:0.77rem;color:var(--muted);margin-bottom:0.7rem;flex-wrap:wrap}
+.risk-bar-wrap{margin-bottom:0.6rem}
+.risk-bar-label{display:flex;justify-content:space-between;font-size:0.68rem;color:var(--muted);margin-bottom:0.3rem}
+.risk-bar-track{height:4px;background:rgba(255,255,255,0.07);border-radius:2px;overflow:hidden}
+.risk-bar-fill{height:100%;border-radius:2px;transition:width 1s cubic-bezier(.34,1.56,.64,1)}
+.rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.5rem}
+.rec-item{background:rgba(255,255,255,0.04);border-radius:8px;padding:0.5rem 0.6rem}
+.rec-lbl{font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.15rem}
+.rec-val{font-size:0.78rem;font-weight:600;color:var(--text)}
+.insight-chip{display:inline-flex;align-items:center;gap:0.3rem;padding:0.22rem 0.65rem;border-radius:20px;font-size:0.7rem;font-weight:600;background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.2);color:#93c5fd}
+.insight-chip.rd{background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.2);color:#6ee7b7}
+.safety-msg{margin-top:0.6rem;padding:0.5rem 0.7rem;border-radius:8px;background:rgba(59,130,246,0.07);border:1px solid rgba(59,130,246,0.15);font-size:0.75rem;color:rgba(147,197,253,0.85);display:flex;gap:0.4rem;align-items:flex-start;line-height:1.5}
+.empty-state{text-align:center;padding:2rem 1rem;display:flex;flex-direction:column;align-items:center;gap:0.6rem}
+.empty-icon{font-size:2rem;opacity:0.3}
+.empty-text{font-size:0.82rem;color:var(--muted)}
+.toast{position:fixed;bottom:2.5rem;right:1.5rem;z-index:9999;background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);backdrop-filter:blur(20px);border-radius:12px;padding:0.7rem 1.2rem;font-size:0.82rem;color:#6ee7b7;font-weight:600;transform:translateY(80px);opacity:0;transition:all .35s cubic-bezier(.34,1.56,.64,1);display:flex;align-items:center;gap:0.5rem}
+.toast.show{transform:translateY(0);opacity:1}
+.ticker{position:fixed;bottom:0;left:220px;right:0;z-index:999;background:rgba(5,7,14,0.92);backdrop-filter:blur(20px);border-top:1px solid rgba(239,68,68,0.2);padding:0.35rem 0;overflow:hidden}
+.ticker-inner{display:flex;white-space:nowrap;animation:scroll 40s linear infinite}
+.ticker-inner:hover{animation-play-state:paused}
+.ticker-item{display:inline-flex;align-items:center;gap:0.4rem;font-size:0.75rem;font-weight:600;color:rgba(252,165,165,0.8);padding:0 2.5rem;letter-spacing:0.04em}
+.ticker-item::before{content:'⚠';font-size:0.7rem;opacity:0.7}
+@keyframes scroll{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.spinner{width:28px;height:28px;border:2.5px solid rgba(59,130,246,0.2);border-top-color:#3b82f6;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(59,130,246,0.25);border-radius:2px}
+.leaflet-tooltip{background:rgba(8,12,24,0.95)!important;border:1px solid rgba(59,130,246,0.4)!important;border-radius:8px!important;color:#93c5fd!important;font-family:'DM Sans',sans-serif!important;font-size:12px!important;padding:6px 10px!important;box-shadow:0 4px 20px rgba(0,0,0,0.5)!important}
+.leaflet-tooltip-tip{display:none!important}
+.leaflet-popup-content-wrapper{background:rgba(8,12,24,0.97)!important;border:1px solid rgba(59,130,246,0.35)!important;border-radius:10px!important;color:var(--text)!important}
+.leaflet-popup-tip{background:rgba(8,12,24,0.97)!important}
+.route-legend{position:absolute;top:12px;left:12px;z-index:800;background:rgba(8,12,24,0.88);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 12px;display:none}
+.route-legend.show{display:block}
+.legend-item{display:flex;align-items:center;gap:7px;font-size:11px;color:rgba(180,195,255,0.8);margin-bottom:4px}
+.legend-item:last-child{margin-bottom:0}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+/* GeoJSON map */
+#indiaGeoMap{height:380px;border-radius:10px;overflow:hidden;position:relative;z-index:1}
+.leaflet-container{background:#0a1628!important}
+</style>
+</head>
+<body>
+<div class="bg-layer"></div>
+<div class="app">
+  <nav class="sidebar">
+    <div class="logo">AccidentIQ</div>
+    <div class="logo-sub">Road Safety Intelligence</div>
+    <div class="nav-label">Navigation</div>
+    <div class="nav-item active" onclick="switchPage('dashboard',this)"><span class="icon">📊</span> Dashboard</div>
+    <div class="nav-item" onclick="switchPage('route',this)"><span class="icon">🚗</span> Route Optimizer</div>
+    <div class="sidebar-footer">
+      <span class="status-dot"></span>
+      <span class="status-text" id="apiStatusText">Connecting…</span>
+    </div>
+  </nav>
+
+  <main class="main" id="mainContent">
+
+    <!-- DASHBOARD PAGE -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div>
+          <div class="page-title" id="dashTitle">India Accident Analytics</div>
+          <div class="page-sub" id="dashSub">Historical accident intelligence · Real-time insights</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.7rem">
+          <button id="resetMapBtn" onclick="resetToAllIndia()"
+            style="display:none;padding:0.25rem 0.75rem;border-radius:20px;border:1px solid rgba(59,130,246,0.35);background:rgba(59,130,246,0.1);color:#93c5fd;font-size:0.7rem;cursor:pointer;font-weight:600;font-family:var(--font-display)">← All India</button>
+          <div class="api-badge"><span class="status-dot" style="width:6px;height:6px"></span>LIVE DATA</div>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi blue"><span class="kpi-icon">🚨</span><div class="kpi-label">Total Accidents</div><div class="kpi-val" id="kpi-total">—</div></div>
+        <div class="kpi red"><span class="kpi-icon">💀</span><div class="kpi-label">Total Fatalities</div><div class="kpi-val" id="kpi-fatal">—</div></div>
+        <div class="kpi teal"><span class="kpi-icon">🏥</span><div class="kpi-label">Total Casualties</div><div class="kpi-val" id="kpi-cas">—</div></div>
+        <div class="kpi green"><span class="kpi-icon">📍</span><div class="kpi-label">States Covered</div><div class="kpi-val" id="kpi-states">—</div></div>
+      </div>
+      <div class="grid-map">
+        <div class="glass map-container">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.7rem">
+            <div class="card-title" style="margin-bottom:0"><span class="bar"></span>🗺️ India Accident Map</div>
+          </div>
+          <div class="map-search">
+            <input class="search-input" id="mapSearch" placeholder="Search state…" onkeydown="if(event.key==='Enter')searchLocation()" list="stateList"/>
+            <datalist id="stateList">
+              <option value="Andhra Pradesh"/><option value="Arunachal Pradesh"/><option value="Assam"/>
+              <option value="Bihar"/><option value="Chhattisgarh"/><option value="Delhi"/>
+              <option value="Goa"/><option value="Gujarat"/><option value="Haryana"/>
+              <option value="Himachal Pradesh"/><option value="Jharkhand"/><option value="Karnataka"/>
+              <option value="Kerala"/><option value="Madhya Pradesh"/><option value="Maharashtra"/>
+              <option value="Manipur"/><option value="Meghalaya"/><option value="Mizoram"/>
+              <option value="Nagaland"/><option value="Odisha"/><option value="Punjab"/>
+              <option value="Rajasthan"/><option value="Sikkim"/><option value="Tamil Nadu"/>
+              <option value="Telangana"/><option value="Tripura"/><option value="Uttar Pradesh"/>
+              <option value="Uttarakhand"/><option value="West Bengal"/>
+            </datalist>
+            <button class="search-btn" onclick="searchLocation()">Search</button>
+          </div>
+          <div id="indiaGeoMap"></div>
+          <div style="margin-top:0.5rem;font-size:0.68rem;color:var(--muted);text-align:center">Click any state · Charts update automatically</div>
+        </div>
+        <div class="glass loc-panel" id="locPanel">
+          <div id="locDefault" class="empty-state">
+            <div class="empty-icon">🗺️</div>
+            <div style="font-family:var(--font-display);font-size:0.9rem;color:var(--muted);font-weight:600">Click a state on the map</div>
+            <div class="empty-text">All charts will update to show that state's accident data</div>
+          </div>
+          <div id="locData" style="display:none">
+            <div class="loc-name" id="locName">—</div>
+            <div class="weather-chip" id="locWeather">🌡️ —°C · —</div>
+            <div class="loc-stats" style="margin-top:0.6rem">
+              <div class="loc-stat"><div class="loc-stat-val" id="locAcc" style="color:#93c5fd">—</div><div class="loc-stat-lbl">Accidents</div></div>
+              <div class="loc-stat"><div class="loc-stat-val" id="locFatal" style="color:#fca5a5">—</div><div class="loc-stat-lbl">Fatalities</div></div>
+              <div class="loc-stat"><div class="loc-stat-val" id="locCas" style="color:#fcd34d">—</div><div class="loc-stat-lbl">Casualties</div></div>
+              <div class="loc-stat"><div class="loc-stat-val" id="locRate" style="color:#6ee7b7">—</div><div class="loc-stat-lbl">Fatal Rate</div></div>
+            </div>
+            <div class="divider" style="margin:0.6rem 0"></div>
+            <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.4rem">Peak Months</div>
+            <div id="locPeakMonths" style="font-size:0.82rem;color:var(--text)">—</div>
+            <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:0.6rem;margin-bottom:0.4rem">Dominant Weather</div>
+            <div id="locWeatherBrk" style="font-size:0.82rem;color:var(--text)">—</div>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="glass chart-container"><div class="card-title"><span class="bar"></span>📈 Monthly Accident Trend</div><div class="chart-wrap" style="height:200px"><canvas id="chartMonthly"></canvas></div></div>
+        <div class="glass chart-container"><div class="card-title"><span class="bar"></span>📅 Year-wise Trend</div><div class="chart-wrap" style="height:200px"><canvas id="chartYearly"></canvas></div></div>
+      </div>
+      <div class="grid-2">
+        <div class="glass chart-container"><div class="card-title"><span class="bar"></span>🌧️ Weather vs Accidents</div><div class="chart-wrap" style="height:200px"><canvas id="chartWeather"></canvas></div></div>
+        <div class="glass chart-container"><div class="card-title"><span class="bar"></span>🛣️ Road Type Distribution</div><div class="chart-wrap" style="height:200px"><canvas id="chartRoad"></canvas></div></div>
+      </div>
+      <div class="grid-2" style="padding-bottom:2rem">
+        <div class="glass chart-container"><div class="card-title"><span class="bar"></span>⚡ Speed vs Severity</div><div class="chart-wrap" style="height:200px"><canvas id="chartSpeed"></canvas></div></div>
+        <div class="glass chart-container"><div class="card-title" id="statesChartTitle"><span class="bar"></span>🏆 Top 10 States</div><div class="chart-wrap" style="height:200px"><canvas id="chartStates"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- ROUTE PAGE -->
+    <div class="page" id="page-route">
+      <div class="page-header" style="flex-shrink:0;margin-bottom:0.8rem">
+        <div>
+          <div class="page-title">Smart Route Optimizer</div>
+          <div class="page-sub">Live Map · ML Risk Scoring · 3 Routes Compared</div>
+        </div>
+        <div class="api-badge" id="mapsStatus"><span class="status-dot" style="width:6px;height:6px"></span>MAP READY</div>
+      </div>
+      <div class="route-layout">
+        <div class="map-panel" id="mapPanel">
+          <div id="orsRouteMap"></div>
+          <div class="route-legend" id="routeLegend">
+            <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>Safest Route (Recommended)</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Moderate Risk</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>High Risk</div>
+          </div>
+          <div class="map-loading" id="mapLoader">
+            <div class="spinner"></div>
+            <div style="font-size:0.8rem;color:var(--muted)">Fetching routes · Running risk analysis…</div>
+          </div>
+        </div>
+        <div class="route-sidebar" id="routeSidebar">
+          <div class="glass input-group">
+            <div class="card-title" style="margin-bottom:0.8rem"><span class="bar"></span>Journey Details</div>
+            <div class="input-label">📍 Origin</div>
+            <input class="route-input" id="routeOrigin" placeholder="e.g. Chennai" autocomplete="off"/>
+            <div class="input-label">🏁 Destination</div>
+            <input class="route-input" id="routeDest" placeholder="e.g. Bangalore" autocomplete="off"/>
+            <div class="input-row" style="margin-bottom:0.7rem">
+              <div>
+                <div class="input-label">🍺 Alcohol</div>
+                <select class="route-select" id="routeAlcohol">
+                  <option value="No">No</option>
+                  <option value="Yes">Yes</option>
+                </select>
+              </div>
+              <div>
+                <div class="input-label">🚘 Vehicle</div>
+                <select class="route-select" id="routeVehicle">
+                  <option value="Car">Car</option>
+                  <option value="Bike">Bike</option>
+                  <option value="Truck">Truck</option>
+                </select>
+              </div>
+            </div>
+            <button class="find-btn" id="findBtn" onclick="findRoutes()"><span>🔍</span> Find Safest Route</button>
+          </div>
+          <div id="routeResults" style="display:flex;flex-direction:column;gap:0.7rem;padding-bottom:3rem">
+            <div class="empty-state" id="routeEmpty">
+              <div class="empty-icon">🛣️</div>
+              <div class="empty-text">Enter origin &amp; destination<br>to get ML-powered route analysis</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="ticker"><div class="ticker-inner" id="ticker"></div></div>
+
+<script>
+'use strict';
+
+const API     = ((window.BACKEND_URL || 'http://127.0.0.1:8000')).replace(/\/$/, '');
+const ORS_API = 'https://api.openrouteservice.org/v2';
+
+/* ── Chart defaults ── */
+Chart.defaults.color       = 'rgba(180,195,255,0.55)';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.05)';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.font.size   = 11;
+const CHART_OPTS = {
+  responsive:true, maintainAspectRatio:false,
+  plugins:{legend:{display:false},tooltip:{backgroundColor:'rgba(8,12,24,0.95)',borderColor:'rgba(59,130,246,0.3)',borderWidth:1,titleColor:'#e8eeff',bodyColor:'rgba(180,195,255,0.8)',padding:10,cornerRadius:8}},
+  scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(180,195,255,0.5)',font:{size:10}}},y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{color:'rgba(180,195,255,0.5)',font:{size:10}}}}
+};
+
+/* ── App state ── */
+let dashCharts={}, allDashboardData=null;
+let leafletRouteMap=null, leafletReady=false;
+let routePolylines=[], routeMarkers=[];
+// GeoJSON dashboard map
+let geoMap=null, geoLayer=null, geoSelected=null, geoReady=false;
+
+/* ── Risk colours ── */
+const RISK_COLORS = {
+  LOW:    { line:'#10b981', card:'green-card',  badge:'badge-safe' },
+  MEDIUM: { line:'#f59e0b', card:'yellow-card', badge:'badge-med'  },
+  HIGH:   { line:'#ef4444', card:'red-card',    badge:'badge-high' },
+};
+function riskColor(level){ return RISK_COLORS[(level||'').toUpperCase()] || RISK_COLORS.MEDIUM; }
+
+/* ════════════════ NAVIGATION ════════════════ */
+function switchPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  el.classList.add('active');
+  if (id === 'route') initLeafletRouteMap();
+}
+
+/* ════════════════ TOAST / TICKER ════════════════ */
+function showToast(msg, color='#6ee7b7') {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<span>✔</span> ${msg}`;
+  t.style.color = color;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+(function buildTicker(){
+  const msgs=['Do not drink and drive — alcohol kills','Wear your helmet on every ride','Seatbelt on, worries gone','High accident-prone zone — slow down','Speed thrills but kills — obey limits','No phone usage while driving','Maintain safe following distance','Night driving? Use low beam in fog','Rain + speed = disaster','Fatigue is dangerous — take rest breaks'];
+  const d=[...msgs,...msgs];
+  document.getElementById('ticker').innerHTML = d.map(m=>`<span class="ticker-item">${m}</span>`).join('');
+})();
+
+function formatNum(n){
+  n=Number(n)||0;
+  if(n>=1e6) return (n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
+  return String(Math.round(n));
+}
+
+/* ════════════════ CHARTS ════════════════ */
+function destroyChart(id){ if(dashCharts[id]){dashCharts[id].destroy();delete dashCharts[id];} }
+function makeLineChart(id,labels,data,color){
+  destroyChart(id); const ctx=document.getElementById(id); if(!ctx) return;
+  dashCharts[id]=new Chart(ctx.getContext('2d'),{type:'line',data:{labels,datasets:[{data,borderColor:color,backgroundColor:color+'18',borderWidth:2.5,pointRadius:3,pointHoverRadius:5,fill:true,tension:0.4}]},options:{...CHART_OPTS,animation:{duration:800}}});
+}
+function makeBarChart(id,labels,data,color){
+  destroyChart(id); const ctx=document.getElementById(id); if(!ctx) return;
+  dashCharts[id]=new Chart(ctx.getContext('2d'),{type:'bar',data:{labels,datasets:[{data,backgroundColor:Array.isArray(color)?color:data.map(()=>color),borderRadius:6,borderSkipped:false}]},options:{...CHART_OPTS,animation:{duration:800}}});
+}
+function makeDoughnut(id,labels,data){
+  destroyChart(id); const ctx=document.getElementById(id); if(!ctx) return;
+  dashCharts[id]=new Chart(ctx.getContext('2d'),{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:['#3b82f6','#06b6d4','#10b981','#f59e0b','#f97316','#ef4444'],borderWidth:0,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:800},plugins:{legend:{display:true,position:'right',labels:{color:'rgba(180,195,255,0.65)',boxWidth:10,padding:8,font:{size:10}}},tooltip:CHART_OPTS.plugins.tooltip}}});
+}
+function makeHorizBar(id,labels,data){
+  destroyChart(id); const ctx=document.getElementById(id); if(!ctx) return;
+  dashCharts[id]=new Chart(ctx.getContext('2d'),{type:'bar',data:{labels,datasets:[{data,backgroundColor:'rgba(59,130,246,0.65)',borderRadius:4,borderSkipped:false}]},options:{...CHART_OPTS,indexAxis:'y',animation:{duration:800},scales:{x:{...CHART_OPTS.scales.x},y:{...CHART_OPTS.scales.y,ticks:{color:'rgba(180,195,255,0.65)',font:{size:9}}}}}});
+}
+
+/* ════════════════ DEMO DATA ════════════════ */
+const DEMO = {
+  totals:{total_accidents:155622,total_fatalities:53818,total_casualties:348940},
+  monthly_trend:[{month:'Jan',accidents:10820},{month:'Feb',accidents:9740},{month:'Mar',accidents:11250},{month:'Apr',accidents:12080},{month:'May',accidents:13400},{month:'Jun',accidents:15100},{month:'Jul',accidents:14600},{month:'Aug',accidents:13900},{month:'Sep',accidents:13200},{month:'Oct',accidents:14800},{month:'Nov',accidents:13500},{month:'Dec',accidents:13232}],
+  yearly_trend:[{Year:2018,accidents:151417},{Year:2019,accidents:154732},{Year:2020,accidents:131714},{Year:2021,accidents:155622},{Year:2022,accidents:161038},{Year:2023,accidents:167003}],
+  weather_severity:[{'Weather Conditions':'Clear',count:51000},{'Weather Conditions':'Rainy',count:26000},{'Weather Conditions':'Foggy',count:13800},{'Weather Conditions':'Cloudy',count:10400},{'Weather Conditions':'Stormy',count:4720}],
+  road_distribution:[{road_type:'National Highway',accidents:48200},{road_type:'State Highway',accidents:41600},{road_type:'Urban Road',accidents:32800},{road_type:'Rural Road',accidents:26300},{road_type:'Expressway',accidents:6722}],
+  speed_severity_bins:[{speed_bin:'0-30',count:320},{speed_bin:'31-50',count:890},{speed_bin:'51-70',count:2100},{speed_bin:'71-90',count:2800},{speed_bin:'91-120',count:1950},{speed_bin:'120+',count:780}],
+  state_distribution:[{state:'Tamil Nadu',accidents:16160,fatalities:5282,casualties:37820},{state:'Maharashtra',accidents:14730,fatalities:4821,casualties:34500},{state:'Uttar Pradesh',accidents:13900,fatalities:5102,casualties:32100},{state:'Madhya Pradesh',accidents:12450,fatalities:4310,casualties:29800},{state:'Karnataka',accidents:11820,fatalities:3989,casualties:27600},{state:'Rajasthan',accidents:10540,fatalities:3580,casualties:24700},{state:'Andhra Pradesh',accidents:9870,fatalities:3210,casualties:23100},{state:'Gujarat',accidents:8960,fatalities:2940,casualties:20900},{state:'Telangana',accidents:7800,fatalities:2550,casualties:18200},{state:'West Bengal',accidents:7230,fatalities:2380,casualties:16900},{state:'Kerala',accidents:6920,fatalities:2250,casualties:16200},{state:'Bihar',accidents:6640,fatalities:2180,casualties:15500},{state:'Haryana',accidents:6120,fatalities:2010,casualties:14300},{state:'Punjab',accidents:5840,fatalities:1920,casualties:13600},{state:'Odisha',accidents:5200,fatalities:1710,casualties:12100},{state:'Jharkhand',accidents:4380,fatalities:1430,casualties:10200},{state:'Chhattisgarh',accidents:3920,fatalities:1280,casualties:9160},{state:'Assam',accidents:3740,fatalities:1230,casualties:8740},{state:'Uttarakhand',accidents:2960,fatalities:970,casualties:6920},{state:'Himachal Pradesh',accidents:2380,fatalities:780,casualties:5560},{state:'Jammu and Kashmir',accidents:2120,fatalities:696,casualties:4960},{state:'Delhi',accidents:5600,fatalities:1840,casualties:13100},{state:'Goa',accidents:820,fatalities:268,casualties:1920},{state:'Tripura',accidents:640,fatalities:210,casualties:1500},{state:'Meghalaya',accidents:580,fatalities:190,casualties:1360},{state:'Manipur',accidents:420,fatalities:138,casualties:980},{state:'Nagaland',accidents:360,fatalities:118,casualties:840},{state:'Arunachal Pradesh',accidents:310,fatalities:102,casualties:726},{state:'Mizoram',accidents:270,fatalities:88,casualties:632},{state:'Sikkim',accidents:180,fatalities:59,casualties:422}],
+};
+
+function buildStateDemoData(stateName) {
+  const seed = stateName.split('').reduce((s,c)=>s+c.charCodeAt(0),0);
+  let ss=seed;
+  const rng=()=>{ss=(ss*1664525+1013904223)&0xffffffff;return (ss>>>0)/0xffffffff;};
+  const base=Math.round(80+rng()*250);
+  const ref=DEMO.state_distribution.find(d=>d.state===stateName)||{};
+  const totalAcc=ref.accidents||base*12;
+  const totalFat=ref.fatalities||Math.round(totalAcc*(0.20+rng()*0.15));
+  const totalCas=ref.casualties||Math.round(totalAcc*(2.0+rng()*0.8));
+  const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return {
+    total_accidents:totalAcc,total_fatalities:totalFat,total_casualties:totalCas,
+    monthly_trend:MO.map(m=>({month:m,accidents:Math.round(base*(0.55+Math.sin(MO.indexOf(m)*0.55+seed%3)*0.45))})),
+    yearly_trend:[2018,2019,2020,2021,2022,2023].map(yr=>({Year:yr,accidents:Math.round(base*(9+(yr-2018)*0.9+rng()*2))})),
+    weather_severity:[{'Weather Conditions':'Clear',count:Math.round(base*4.2)},{'Weather Conditions':'Rainy',count:Math.round(base*2.8)},{'Weather Conditions':'Foggy',count:Math.round(base*1.6)},{'Weather Conditions':'Cloudy',count:Math.round(base*1.4)},{'Weather Conditions':'Stormy',count:Math.round(base*0.6)}],
+    road_distribution:[{road_type:'National Highway',accidents:Math.round(base*3.1)},{road_type:'State Highway',accidents:Math.round(base*2.7)},{road_type:'Urban Road',accidents:Math.round(base*2.0)},{road_type:'Rural Road',accidents:Math.round(base*1.8)},{road_type:'Expressway',accidents:Math.round(base*0.7)}],
+    speed_severity_bins:[{speed_bin:'0-30',count:Math.round(base*0.5)},{speed_bin:'31-50',count:Math.round(base*1.2)},{speed_bin:'51-70',count:Math.round(base*2.8)},{speed_bin:'71-90',count:Math.round(base*3.5)},{speed_bin:'91-120',count:Math.round(base*2.4)},{speed_bin:'120+',count:Math.round(base*0.9)}],
+    state_distribution:[],
+  };
+}
+
+/* ════════════════ DASHBOARD LOAD ════════════════ */
+async function loadDashboard() {
+  try {
+    const res = await fetch(`${API}/india-data`);
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    allDashboardData = data;
+    renderKPIs(data); renderCharts(data);
+    document.getElementById('apiStatusText').textContent='API Connected';
+    showToast('Dashboard data loaded');
+  } catch(e) {
+    document.getElementById('apiStatusText').textContent='Demo Mode';
+    allDashboardData = DEMO;
+    renderKPIs(DEMO); renderCharts(DEMO);
+  }
+}
+
+function renderKPIs(data) {
+  const t=data.totals||{};
+  document.getElementById('kpi-total').textContent=formatNum(t.total_accidents||data.total_accidents||0);
+  document.getElementById('kpi-fatal').textContent=formatNum(t.total_fatalities||data.total_fatalities||0);
+  document.getElementById('kpi-cas').textContent=formatNum(t.total_casualties||data.total_casualties||0);
+  document.getElementById('kpi-states').textContent=(data.state_distribution||[]).length||'—';
+}
+
+function renderCharts(data) {
+  const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const monthly=Array.isArray(data.monthly_trend)?data.monthly_trend:[];
+  const moVals=MO.map(m=>{const r=monthly.find(x=>x.month===m);return r?(Number(r.accidents||r.count)||0):0;});
+  makeLineChart('chartMonthly',MO,moVals,'#3b82f6');
+  const yearly=Array.isArray(data.yearly_trend)?data.yearly_trend:[];
+  if(yearly.length) makeBarChart('chartYearly',yearly.map(r=>String(r.Year||r.year)),yearly.map(r=>Number(r.accidents||r.count||0)),'rgba(6,182,212,0.75)');
+  const wxRows=Array.isArray(data.weather_severity)?data.weather_severity:[];
+  const wxMap={};
+  wxRows.forEach(r=>{const k=r['Weather Conditions'];if(k) wxMap[k]=(wxMap[k]||0)+(Number(r.count)||0);});
+  if(Object.keys(wxMap).length) makeBarChart('chartWeather',Object.keys(wxMap),Object.values(wxMap),'rgba(239,68,68,0.75)');
+  const rdRows=Array.isArray(data.road_distribution)?data.road_distribution:[];
+  if(rdRows.length) makeDoughnut('chartRoad',rdRows.map(r=>r.road_type),rdRows.map(r=>Number(r.accidents||0)));
+  const spRows=Array.isArray(data.speed_severity_bins)?data.speed_severity_bins:[];
+  const spMap={};
+  spRows.forEach(r=>{const k=r.speed_bin;if(k) spMap[k]=(spMap[k]||0)+(Number(r.count)||0);});
+  if(Object.keys(spMap).length) makeBarChart('chartSpeed',Object.keys(spMap),Object.values(spMap),'rgba(245,158,11,0.75)');
+  else makeBarChart('chartSpeed',['0-30','31-50','51-70','71-90','91-120','120+'],[320,890,2100,2800,1950,780],'rgba(245,158,11,0.75)');
+  const st=(Array.isArray(data.state_distribution)?data.state_distribution:[]).slice(0,10);
+  if(st.length) makeHorizBar('chartStates',st.map(r=>r.state||''),st.map(r=>Number(r.accidents||0)));
+}
+
+/* ════════════════ GEOJSON INDIA MAP ════════════════ */
+function getAccidentColor(stateName) {
+  const dist = (allDashboardData||DEMO).state_distribution||[];
+  const row  = dist.find(r => r.state && r.state.toLowerCase()===stateName.toLowerCase());
+  const val  = row?.accidents||0;
+  if(val>14000) return '#c0392b';
+  if(val>10000) return '#e6820a';
+  if(val>6000)  return '#1d6b8a';
+  if(val>2000)  return '#1e3a5f';
+  return '#151c2e';
+}
+
+function normState(props) {
+  const raw = props.NAME_1||props.st_nm||props.STATE||props.name||'';
+  return raw.trim()
+    .replace('NCT of Delhi','Delhi')
+    .replace('Andaman & Nicobar Island','Andaman and Nicobar Islands')
+    .replace('Daman & Diu','Daman and Diu');
+}
+
+function initGeoMap() {
+  if (geoReady) return;
+  geoReady = true;
+  geoMap = L.map('indiaGeoMap', { center:[22,82], zoom:4, zoomControl:true, attributionControl:false });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19}).addTo(geoMap);
+  // Load GeoJSON from CDN — reliable source with Telangana
+  fetch('https://cdn.jsdelivr.net/gh/geohacker/india@master/state/india_telangana.geojson')
+    .then(r => { if(!r.ok) throw new Error(); return r.json(); })
+    .then(data => renderGeoJSON(data))
+    .catch(() => {
+      // fallback to alternative CDN
+      fetch('https://raw.githubusercontent.com/Subhash9325/GeoJson-Data-of-Indian-States/master/Indian_States')
+        .then(r => r.json())
+        .then(data => renderGeoJSON(data))
+        .catch(() => console.warn('GeoJSON unavailable'));
+    });
+}
+
+function renderGeoJSON(data) {
+  geoLayer = L.geoJSON(data, {
+    style: feature => ({
+      fillColor:   getAccidentColor(normState(feature.properties)),
+      fillOpacity: 0.85,
+      color:       'rgba(255,255,255,0.18)',
+      weight:      0.8,
+    }),
+    onEachFeature: (feature, layer) => {
+      const name = normState(feature.properties);
+      layer.on('mouseover', function() {
+        if(this!==geoSelected) this.setStyle({fillOpacity:1,color:'rgba(255,255,255,0.5)',weight:1.5});
+        this.bindTooltip(name,{sticky:true}).openTooltip();
+      });
+      layer.on('mouseout', function() {
+        if(this!==geoSelected) geoLayer.resetStyle(this);
+        this.closeTooltip();
+      });
+      layer.on('click', function() {
+        if(geoSelected && geoSelected!==this) geoLayer.resetStyle(geoSelected);
+        geoSelected=this;
+        this.setStyle({fillOpacity:1,color:'#ffffff',weight:2.2});
+        applyStateFilter(name);
+      });
+    },
+  }).addTo(geoMap);
+  try { geoMap.fitBounds(geoLayer.getBounds(),{padding:[6,6]}); } catch(_){}
+}
+
+function searchLocation() {
+  const q=(document.getElementById('mapSearch')?.value||'').trim().toLowerCase();
+  if(!q) return;
+  if(geoLayer) {
+    let found=false;
+    geoLayer.eachLayer(layer => {
+      if(found) return;
+      const name=normState(layer.feature?.properties||{});
+      if(name.toLowerCase().includes(q)) {
+        if(geoSelected && geoSelected!==layer) geoLayer.resetStyle(geoSelected);
+        geoSelected=layer;
+        layer.setStyle({fillOpacity:1,color:'#ffffff',weight:2.2});
+        try { geoMap.fitBounds(layer.getBounds(),{padding:[40,40]}); } catch(_){}
+        applyStateFilter(name);
+        found=true;
+      }
+    });
+  }
+}
+
+async function applyStateFilter(state) {
+  document.getElementById('resetMapBtn').style.display='block';
+  document.getElementById('dashTitle').textContent=`${state} — Accident Analytics`;
+  document.getElementById('dashSub').textContent=`Showing data for: ${state}`;
+  showToast(`Filtered to ${state}`);
+  loadLocationData(state);
+  try {
+    const res=await fetch(`${API}/state-data?state=${encodeURIComponent(state)}`);
+    if(!res.ok) throw new Error();
+    const d=await res.json();
+    renderKPIs({totals:{total_accidents:d.total_accidents,total_fatalities:d.total_fatalities,total_casualties:d.total_casualties},state_distribution:[]});
+    renderCharts(d);
+    document.getElementById('statesChartTitle').innerHTML=`<span class="bar"></span>📅 ${state} Yearly Trend`;
+  } catch(_) {
+    const demo=buildStateDemoData(state);
+    renderKPIs({totals:{total_accidents:demo.total_accidents,total_fatalities:demo.total_fatalities,total_casualties:demo.total_casualties},state_distribution:[]});
+    renderCharts(demo);
+    document.getElementById('statesChartTitle').innerHTML=`<span class="bar"></span>📅 ${state} Yearly Trend`;
+  }
+}
+
+function resetToAllIndia() {
+  if(geoSelected && geoLayer){ geoLayer.resetStyle(geoSelected); geoSelected=null; }
+  try { if(geoLayer) geoMap.fitBounds(geoLayer.getBounds(),{padding:[6,6]}); } catch(_){}
+  document.getElementById('resetMapBtn').style.display='none';
+  document.getElementById('locDefault').style.display='block';
+  document.getElementById('locData').style.display='none';
+  document.getElementById('mapSearch').value='';
+  document.getElementById('dashTitle').textContent='India Accident Analytics';
+  document.getElementById('dashSub').textContent='Historical accident intelligence · Real-time insights';
+  document.getElementById('statesChartTitle').innerHTML='<span class="bar"></span>🏆 Top 10 States';
+  renderKPIs(allDashboardData||DEMO); renderCharts(allDashboardData||DEMO);
+  showToast('Showing all India data');
+}
+
+async function loadLocationData(location) {
+  document.getElementById('locDefault').style.display='none';
+  document.getElementById('locData').style.display='block';
+  document.getElementById('locName').textContent=location;
+  ['locAcc','locFatal','locCas','locRate'].forEach(id=>document.getElementById(id).textContent='…');
+
+  let d;
+  try {
+    const res=await fetch(`${API}/state-data?state=${encodeURIComponent(location)}`);
+    if(!res.ok) throw new Error();
+    d=await res.json();
+  } catch(_) { d=buildStateDemoData(location); }
+
+  const acc=Math.max(d.total_accidents||1,1);
+  const fat=d.total_fatalities||0;
+  document.getElementById('locAcc').textContent=formatNum(d.total_accidents||0);
+  document.getElementById('locFatal').textContent=formatNum(fat);
+  document.getElementById('locCas').textContent=formatNum(d.total_casualties||0);
+  document.getElementById('locRate').textContent=((fat/acc)*100).toFixed(1)+'%';
+
+  const seed=location.split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+  document.getElementById('locWeather').textContent=`🌡️ ${22+((seed*3)%18)}°C · ${['Clear','Cloudy','Rainy'][seed%3]}`;
+  try {
+    const wxRes=await fetch(`${API}/weather?location=${encodeURIComponent(location)}`,{signal:AbortSignal.timeout(4000)});
+    if(wxRes.ok){const wj=await wxRes.json();document.getElementById('locWeather').textContent=`🌡️ ${wj.temperature_c}°C · ${wj.condition}`;}
+  } catch(_){}
+
+  const mo=Array.isArray(d.monthly_trend)?d.monthly_trend:[];
+  const sorted=[...mo].sort((a,b)=>Number(b.accidents||b.count||0)-Number(a.accidents||a.count||0));
+  document.getElementById('locPeakMonths').textContent=sorted.slice(0,3).map(r=>r.month).join(', ')||'—';
+
+  const wxRows=Array.isArray(d.weather_severity)?d.weather_severity:[];
+  const topWx=wxRows.slice(0,2).map(r=>r['Weather Conditions']).filter(Boolean).join(', ');
+  document.getElementById('locWeatherBrk').textContent=topWx||['Clear, Rainy','Cloudy, Foggy','Clear, Stormy'][seed%3];
+}
+
+/* ════════════════ LEAFLET ROUTE MAP ════════════════ */
+function initLeafletRouteMap() {
+  if(leafletReady) return;
+  leafletReady=true;
+  leafletRouteMap=L.map('orsRouteMap',{center:[20.5937,78.9629],zoom:5});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'&copy; CARTO',subdomains:'abcd',maxZoom:19}).addTo(leafletRouteMap);
+  document.getElementById('mapsStatus').innerHTML='<span class="status-dot" style="width:6px;height:6px"></span> MAP LIVE';
+}
+function clearRouteMap() {
+  if(!leafletRouteMap) return;
+  routePolylines.forEach(p=>{try{leafletRouteMap.removeLayer(p);}catch(_){}});
+  routeMarkers.forEach(m=>{try{leafletRouteMap.removeLayer(m);}catch(_){}});
+  routePolylines=[]; routeMarkers=[];
+  document.getElementById('routeLegend').classList.remove('show');
+}
+function drawPolyline(latlngs,color,weight,opacity) {
+  if(!leafletRouteMap||!latlngs.length) return;
+  const p=L.polyline(latlngs,{color,weight,opacity,lineJoin:'round',lineCap:'round'}).addTo(leafletRouteMap);
+  routePolylines.push(p); return p;
+}
+function addMarker(lat,lng,label,color) {
+  if(!leafletRouteMap) return;
+  const icon=L.divIcon({className:'',html:`<div style="width:16px;height:16px;border-radius:50%;background:${color};border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.6)"></div>`,iconSize:[16,16],iconAnchor:[8,8]});
+  const m=L.marker([lat,lng],{icon}).addTo(leafletRouteMap).bindPopup(`<b style="color:#93c5fd">${label}</b>`);
+  routeMarkers.push(m);
+}
+
+/* ════════════════ CITY COORDS — 120+ cities ════════════════ */
+const CITY_COORDS = {
+  // South India
+  'chennai':{lat:13.0827,lng:80.2707},'madras':{lat:13.0827,lng:80.2707},
+  'bangalore':{lat:12.9716,lng:77.5946},'bengaluru':{lat:12.9716,lng:77.5946},
+  'hyderabad':{lat:17.3850,lng:78.4867},'kochi':{lat:9.9312,lng:76.2673},'cochin':{lat:9.9312,lng:76.2673},
+  'coimbatore':{lat:11.0168,lng:76.9558},'madurai':{lat:9.9252,lng:78.1198},
+  'mysore':{lat:12.2958,lng:76.6394},'mysuru':{lat:12.2958,lng:76.6394},
+  'thiruvananthapuram':{lat:8.5241,lng:76.9366},'trivandrum':{lat:8.5241,lng:76.9366},
+  'vizag':{lat:17.6868,lng:83.2185},'visakhapatnam':{lat:17.6868,lng:83.2185},
+  'vijayawada':{lat:16.5062,lng:80.6480},'tirupati':{lat:13.6288,lng:79.4192},
+  'salem':{lat:11.6643,lng:78.1460},'trichy':{lat:10.7905,lng:78.7047},'tiruchirappalli':{lat:10.7905,lng:78.7047},
+  'vellore':{lat:12.9165,lng:79.1325},'tirunelveli':{lat:8.7139,lng:77.7567},
+  'mangalore':{lat:12.9141,lng:74.8560},'mangaluru':{lat:12.9141,lng:74.8560},
+  'hubli':{lat:15.3647,lng:75.1240},'hubballi':{lat:15.3647,lng:75.1240},
+  'belgaum':{lat:15.8497,lng:74.4977},'bellary':{lat:15.1394,lng:76.9214},
+  'davangere':{lat:14.4644,lng:75.9218},'shimoga':{lat:13.9299,lng:75.5681},
+  'gulbarga':{lat:17.3297,lng:76.8343},'nellore':{lat:14.4426,lng:79.9865},
+  'kurnool':{lat:15.8281,lng:78.0373},'guntur':{lat:16.3067,lng:80.4365},
+  'rajahmundry':{lat:17.0005,lng:81.8040},'warangal':{lat:17.9784,lng:79.5941},
+  'khammam':{lat:17.2473,lng:80.1514},'thrissur':{lat:10.5276,lng:76.2144},
+  'kozhikode':{lat:11.2588,lng:75.7804},'calicut':{lat:11.2588,lng:75.7804},
+  'kollam':{lat:8.8932,lng:76.6141},'kannur':{lat:11.8745,lng:75.3704},
+  'palakkad':{lat:10.7867,lng:76.6548},'pondicherry':{lat:11.9416,lng:79.8083},
+  'puducherry':{lat:11.9416,lng:79.8083},'ooty':{lat:11.4064,lng:76.6932},
+  'erode':{lat:11.3410,lng:77.7172},'thanjavur':{lat:10.7870,lng:79.1378},
+  'hosur':{lat:12.7409,lng:77.8253},'krishnagiri':{lat:12.5266,lng:78.2138},
+  // West India
+  'mumbai':{lat:19.0760,lng:72.8777},'bombay':{lat:19.0760,lng:72.8777},
+  'pune':{lat:18.5204,lng:73.8567},'ahmedabad':{lat:23.0225,lng:72.5714},
+  'surat':{lat:21.1702,lng:72.8311},'vadodara':{lat:22.3072,lng:73.1812},
+  'baroda':{lat:22.3072,lng:73.1812},'rajkot':{lat:22.3039,lng:70.8022},
+  'nashik':{lat:19.9975,lng:73.7898},'nagpur':{lat:21.1458,lng:79.0882},
+  'aurangabad':{lat:19.8762,lng:75.3433},'solapur':{lat:17.6599,lng:75.9064},
+  'kolhapur':{lat:16.7050,lng:74.2433},'thane':{lat:19.2183,lng:72.9781},
+  'amravati':{lat:20.9320,lng:77.7523},'sangli':{lat:16.8524,lng:74.5815},
+  'jalgaon':{lat:21.0077,lng:75.5626},'akola':{lat:20.7002,lng:77.0082},
+  'latur':{lat:18.4088,lng:76.5604},'nanded':{lat:19.1383,lng:77.3210},
+  'bhavnagar':{lat:21.7645,lng:72.1519},'jamnagar':{lat:22.4707,lng:70.0577},
+  'junagadh':{lat:21.5222,lng:70.4579},'gandhinagar':{lat:23.2156,lng:72.6369},
+  'anand':{lat:22.5645,lng:72.9289},'bharuch':{lat:21.7051,lng:72.9959},
+  'goa':{lat:15.2993,lng:74.1240},'panaji':{lat:15.4989,lng:73.8278},'margao':{lat:15.2832,lng:73.9862},
+  // North India
+  'delhi':{lat:28.7041,lng:77.1025},'new delhi':{lat:28.6139,lng:77.2090},
+  'noida':{lat:28.5355,lng:77.3910},'gurgaon':{lat:28.4595,lng:77.0266},
+  'gurugram':{lat:28.4595,lng:77.0266},'faridabad':{lat:28.4089,lng:77.3178},
+  'ghaziabad':{lat:28.6692,lng:77.4538},'lucknow':{lat:26.8467,lng:80.9462},
+  'kanpur':{lat:26.4499,lng:80.3319},'agra':{lat:27.1767,lng:78.0081},
+  'varanasi':{lat:25.3176,lng:82.9739},'benaras':{lat:25.3176,lng:82.9739},
+  'allahabad':{lat:25.4358,lng:81.8463},'prayagraj':{lat:25.4358,lng:81.8463},
+  'meerut':{lat:28.9845,lng:77.7064},'jaipur':{lat:26.9124,lng:75.7873},
+  'jodhpur':{lat:26.2389,lng:73.0243},'udaipur':{lat:24.5854,lng:73.7125},
+  'kota':{lat:25.2138,lng:75.8648},'ajmer':{lat:26.4499,lng:74.6399},
+  'bikaner':{lat:28.0229,lng:73.3119},'chandigarh':{lat:30.7333,lng:76.7794},
+  'amritsar':{lat:31.6340,lng:74.8723},'ludhiana':{lat:30.9010,lng:75.8573},
+  'jalandhar':{lat:31.3260,lng:75.5762},'patiala':{lat:30.3398,lng:76.3869},
+  'ambala':{lat:30.3752,lng:76.7821},'dehradun':{lat:30.3165,lng:78.0322},
+  'haridwar':{lat:29.9457,lng:78.1642},'rishikesh':{lat:30.0869,lng:78.2676},
+  'shimla':{lat:31.1048,lng:77.1734},'manali':{lat:32.2432,lng:77.1892},
+  'dharamsala':{lat:32.2190,lng:76.3234},'srinagar':{lat:34.0837,lng:74.7973},
+  'jammu':{lat:32.7266,lng:74.8570},
+  // East / Central India
+  'kolkata':{lat:22.5726,lng:88.3639},'calcutta':{lat:22.5726,lng:88.3639},
+  'patna':{lat:25.5941,lng:85.1376},'ranchi':{lat:23.3441,lng:85.3096},
+  'jamshedpur':{lat:22.8046,lng:86.2029},'dhanbad':{lat:23.7957,lng:86.4304},
+  'bhubaneswar':{lat:20.2961,lng:85.8245},'cuttack':{lat:20.4625,lng:85.8830},
+  'rourkela':{lat:22.2604,lng:84.8536},'guwahati':{lat:26.1445,lng:91.7362},
+  'dibrugarh':{lat:27.4728,lng:94.9120},'silchar':{lat:24.8333,lng:92.7789},
+  'imphal':{lat:24.8170,lng:93.9368},'shillong':{lat:25.5788,lng:91.8933},
+  'agartala':{lat:23.8315,lng:91.2868},'aizawl':{lat:23.7271,lng:92.7176},
+  'kohima':{lat:25.6701,lng:94.1101},'itanagar':{lat:27.0844,lng:93.6053},
+  'gangtok':{lat:27.3314,lng:88.6138},'raipur':{lat:21.2514,lng:81.6296},
+  'bilaspur':{lat:22.0796,lng:82.1391},'indore':{lat:22.7196,lng:75.8577},
+  'bhopal':{lat:23.2599,lng:77.4126},'gwalior':{lat:26.2183,lng:78.1828},
+  'jabalpur':{lat:23.1815,lng:79.9864},'ujjain':{lat:23.1765,lng:75.7885},
+  'leh':{lat:34.1526,lng:77.5771},
+};
+
+/* ════════════════ ROUTE CORRIDORS — realistic NH paths ════════════════ */
+const ROUTE_CORRIDORS = {
+  // South corridors
+  'bangalore|chennai':[
+    [{lat:12.9716,lng:77.5946},{lat:12.7409,lng:77.8253},{lat:12.5266,lng:78.2138},{lat:12.9165,lng:79.1325},{lat:13.0827,lng:80.2707}],
+    [{lat:12.9716,lng:77.5946},{lat:12.2958,lng:76.6394},{lat:11.6643,lng:78.1460},{lat:11.9416,lng:79.8083},{lat:13.0827,lng:80.2707}],
+    [{lat:12.9716,lng:77.5946},{lat:12.7409,lng:77.8253},{lat:13.6288,lng:79.4192},{lat:14.4426,lng:79.9865},{lat:13.0827,lng:80.2707}],
+  ],
+  'chennai|hyderabad':[
+    [{lat:13.0827,lng:80.2707},{lat:14.4426,lng:79.9865},{lat:15.8281,lng:78.0373},{lat:17.3850,lng:78.4867}],
+    [{lat:13.0827,lng:80.2707},{lat:14.4426,lng:79.9865},{lat:16.5062,lng:80.6480},{lat:17.3850,lng:78.4867}],
+    [{lat:13.0827,lng:80.2707},{lat:13.6288,lng:79.4192},{lat:15.1394,lng:76.9214},{lat:17.3850,lng:78.4867}],
+  ],
+  'kochi|mumbai':[
+    [{lat:9.9312,lng:76.2673},{lat:10.5276,lng:76.2144},{lat:12.9141,lng:74.8560},{lat:15.2993,lng:74.1240},{lat:16.7050,lng:74.2433},{lat:19.0760,lng:72.8777}],
+    [{lat:9.9312,lng:76.2673},{lat:11.2588,lng:75.7804},{lat:12.9716,lng:77.5946},{lat:18.5204,lng:73.8567},{lat:19.0760,lng:72.8777}],
+    [{lat:9.9312,lng:76.2673},{lat:10.5276,lng:76.2144},{lat:15.2993,lng:74.1240},{lat:19.9975,lng:73.7898},{lat:19.0760,lng:72.8777}],
+  ],
+  'hyderabad|mumbai':[
+    [{lat:17.3850,lng:78.4867},{lat:17.6599,lng:75.9064},{lat:18.5204,lng:73.8567},{lat:19.0760,lng:72.8777}],
+    [{lat:17.3850,lng:78.4867},{lat:19.1383,lng:77.3210},{lat:19.8762,lng:75.3433},{lat:19.0760,lng:72.8777}],
+    [{lat:17.3850,lng:78.4867},{lat:18.4088,lng:76.5604},{lat:17.6599,lng:75.9064},{lat:16.7050,lng:74.2433},{lat:19.0760,lng:72.8777}],
+  ],
+  'madurai|hyderabad':[
+    [{lat:9.9252,lng:78.1198},{lat:11.6643,lng:78.1460},{lat:14.4426,lng:79.9865},{lat:15.8281,lng:78.0373},{lat:17.3850,lng:78.4867}],
+    [{lat:9.9252,lng:78.1198},{lat:10.7905,lng:78.7047},{lat:14.4426,lng:79.9865},{lat:16.5062,lng:80.6480},{lat:17.3850,lng:78.4867}],
+    [{lat:9.9252,lng:78.1198},{lat:12.9716,lng:77.5946},{lat:15.1394,lng:76.9214},{lat:17.3850,lng:78.4867}],
+  ],
+  'bangalore|hyderabad':[
+    [{lat:12.9716,lng:77.5946},{lat:14.4644,lng:75.9218},{lat:15.1394,lng:76.9214},{lat:17.3850,lng:78.4867}],
+    [{lat:12.9716,lng:77.5946},{lat:15.3647,lng:75.1240},{lat:17.3297,lng:76.8343},{lat:17.3850,lng:78.4867}],
+    [{lat:12.9716,lng:77.5946},{lat:13.9299,lng:75.5681},{lat:15.3647,lng:75.1240},{lat:17.3297,lng:76.8343},{lat:17.3850,lng:78.4867}],
+  ],
+  'bangalore|mumbai':[
+    [{lat:12.9716,lng:77.5946},{lat:15.3647,lng:75.1240},{lat:15.8497,lng:74.4977},{lat:16.7050,lng:74.2433},{lat:18.5204,lng:73.8567},{lat:19.0760,lng:72.8777}],
+    [{lat:12.9716,lng:77.5946},{lat:15.3647,lng:75.1240},{lat:15.2993,lng:74.1240},{lat:19.9975,lng:73.7898},{lat:19.0760,lng:72.8777}],
+    [{lat:12.9716,lng:77.5946},{lat:17.3850,lng:78.4867},{lat:17.6599,lng:75.9064},{lat:18.5204,lng:73.8567},{lat:19.0760,lng:72.8777}],
+  ],
+  'delhi|mumbai':[
+    [{lat:28.7041,lng:77.1025},{lat:26.9124,lng:75.7873},{lat:24.5854,lng:73.7125},{lat:22.3072,lng:73.1812},{lat:21.1702,lng:72.8311},{lat:19.0760,lng:72.8777}],
+    [{lat:28.7041,lng:77.1025},{lat:26.4499,lng:80.3319},{lat:23.2599,lng:77.4126},{lat:21.1458,lng:79.0882},{lat:19.8762,lng:75.3433},{lat:19.0760,lng:72.8777}],
+    [{lat:28.7041,lng:77.1025},{lat:26.9124,lng:75.7873},{lat:25.2138,lng:75.8648},{lat:22.7196,lng:75.8577},{lat:18.5204,lng:73.8567},{lat:19.0760,lng:72.8777}],
+  ],
+  'delhi|kolkata':[
+    [{lat:28.7041,lng:77.1025},{lat:27.1767,lng:78.0081},{lat:25.4358,lng:81.8463},{lat:25.3176,lng:82.9739},{lat:22.5726,lng:88.3639}],
+    [{lat:28.7041,lng:77.1025},{lat:27.1767,lng:78.0081},{lat:26.4499,lng:80.3319},{lat:25.5941,lng:85.1376},{lat:22.5726,lng:88.3639}],
+    [{lat:28.7041,lng:77.1025},{lat:28.9845,lng:77.7064},{lat:26.4499,lng:80.3319},{lat:25.3176,lng:82.9739},{lat:22.5726,lng:88.3639}],
+  ],
+  'delhi|chennai':[
+    [{lat:28.7041,lng:77.1025},{lat:26.4499,lng:80.3319},{lat:23.1815,lng:79.9864},{lat:21.1458,lng:79.0882},{lat:17.3850,lng:78.4867},{lat:13.0827,lng:80.2707}],
+    [{lat:28.7041,lng:77.1025},{lat:26.9124,lng:75.7873},{lat:22.7196,lng:75.8577},{lat:19.8762,lng:75.3433},{lat:17.3850,lng:78.4867},{lat:13.0827,lng:80.2707}],
+    [{lat:28.7041,lng:77.1025},{lat:27.1767,lng:78.0081},{lat:25.4358,lng:81.8463},{lat:17.3850,lng:78.4867},{lat:14.4426,lng:79.9865},{lat:13.0827,lng:80.2707}],
+  ],
+  'mumbai|kolkata':[
+    [{lat:19.0760,lng:72.8777},{lat:21.1458,lng:79.0882},{lat:20.2961,lng:85.8245},{lat:22.5726,lng:88.3639}],
+    [{lat:19.0760,lng:72.8777},{lat:19.8762,lng:75.3433},{lat:23.1815,lng:79.9864},{lat:23.3441,lng:85.3096},{lat:22.5726,lng:88.3639}],
+    [{lat:19.0760,lng:72.8777},{lat:18.5204,lng:73.8567},{lat:17.6599,lng:75.9064},{lat:17.3850,lng:78.4867},{lat:20.2961,lng:85.8245},{lat:22.5726,lng:88.3639}],
+  ],
+  'mumbai|delhi':[
+    [{lat:19.0760,lng:72.8777},{lat:21.1702,lng:72.8311},{lat:22.3072,lng:73.1812},{lat:24.5854,lng:73.7125},{lat:26.9124,lng:75.7873},{lat:28.7041,lng:77.1025}],
+    [{lat:19.0760,lng:72.8777},{lat:19.8762,lng:75.3433},{lat:21.1458,lng:79.0882},{lat:23.2599,lng:77.4126},{lat:26.4499,lng:80.3319},{lat:28.7041,lng:77.1025}],
+    [{lat:19.0760,lng:72.8777},{lat:18.5204,lng:73.8567},{lat:22.7196,lng:75.8577},{lat:25.2138,lng:75.8648},{lat:26.9124,lng:75.7873},{lat:28.7041,lng:77.1025}],
+  ],
+  'hyderabad|chennai':[
+    [{lat:17.3850,lng:78.4867},{lat:15.8281,lng:78.0373},{lat:14.4426,lng:79.9865},{lat:13.0827,lng:80.2707}],
+    [{lat:17.3850,lng:78.4867},{lat:16.5062,lng:80.6480},{lat:14.4426,lng:79.9865},{lat:13.0827,lng:80.2707}],
+    [{lat:17.3850,lng:78.4867},{lat:15.1394,lng:76.9214},{lat:13.6288,lng:79.4192},{lat:13.0827,lng:80.2707}],
+  ],
+  'mumbai|kochi':[
+    [{lat:19.0760,lng:72.8777},{lat:16.7050,lng:74.2433},{lat:15.2993,lng:74.1240},{lat:12.9141,lng:74.8560},{lat:10.5276,lng:76.2144},{lat:9.9312,lng:76.2673}],
+    [{lat:19.0760,lng:72.8777},{lat:18.5204,lng:73.8567},{lat:12.9716,lng:77.5946},{lat:11.2588,lng:75.7804},{lat:9.9312,lng:76.2673}],
+    [{lat:19.0760,lng:72.8777},{lat:19.9975,lng:73.7898},{lat:15.2993,lng:74.1240},{lat:10.5276,lng:76.2144},{lat:9.9312,lng:76.2673}],
+  ],
+  'hyderabad|madurai':[
+    [{lat:17.3850,lng:78.4867},{lat:15.8281,lng:78.0373},{lat:14.4426,lng:79.9865},{lat:11.6643,lng:78.1460},{lat:9.9252,lng:78.1198}],
+    [{lat:17.3850,lng:78.4867},{lat:16.5062,lng:80.6480},{lat:14.4426,lng:79.9865},{lat:10.7905,lng:78.7047},{lat:9.9252,lng:78.1198}],
+    [{lat:17.3850,lng:78.4867},{lat:15.1394,lng:76.9214},{lat:12.9716,lng:77.5946},{lat:9.9252,lng:78.1198}],
+  ],
+};
+
+function _corridorKey(origin, dest) {
+  const a=origin.trim().toLowerCase(), b=dest.trim().toLowerCase();
+  if(ROUTE_CORRIDORS[`${a}|${b}`]) return {key:`${a}|${b}`,reversed:false};
+  if(ROUTE_CORRIDORS[`${b}|${a}`]) return {key:`${b}|${a}`,reversed:true};
+  return null;
+}
+
+/* ════════════════ WAYPOINT GENERATOR ════════════════ */
+function generateWaypoints(oLat, oLng, dLat, dLng, routeIndex, originName, destName) {
+  const match = (originName && destName) ? _corridorKey(originName, destName) : null;
+
+  if(match) {
+    const corridors = ROUTE_CORRIDORS[match.key];
+    const idx = Math.min(routeIndex, corridors.length-1);
+    const pts = match.reversed ? [...corridors[idx]].reverse() : corridors[idx];
+    // Interpolate segments for smoother rendering
+    const result=[];
+    for(let i=0;i<pts.length-1;i++) {
+      const p0=pts[i], p1=pts[i+1];
+      const steps=10;
+      for(let s=0;s<=(i===pts.length-2?steps:steps-1);s++) {
+        const t=s/steps;
+        result.push([p0.lat+(p1.lat-p0.lat)*t, p0.lng+(p1.lng-p0.lng)*t]);
+      }
+    }
+    return result;
+  }
+
+  // Bezier fallback for unknown city pairs
+  const STEPS=16;
+  const curves=[{perpScale:0.06,side:1},{perpScale:0.13,side:-1},{perpScale:0.19,side:1}];
+  const cfg=curves[routeIndex]||curves[0];
+  const midLat=(oLat+dLat)/2, midLng=(oLng+dLng)/2;
+  const dxLat=dLat-oLat, dxLng=dLng-oLng;
+  const len=Math.sqrt(dxLat*dxLat+dxLng*dxLng);
+  const perpLat=-dxLng/len, perpLng=dxLat/len;
+  const ctrlLat=midLat+perpLat*len*cfg.perpScale*cfg.side;
+  const ctrlLng=midLng+perpLng*len*cfg.perpScale*cfg.side;
+  const pts=[];
+  for(let i=0;i<=STEPS;i++){
+    const t=i/STEPS,u=1-t;
+    const noise=(i===0||i===STEPS)?0:Math.sin(i*2.1+routeIndex*1.9)*0.003;
+    pts.push([u*u*oLat+2*u*t*ctrlLat+t*t*dLat+noise, u*u*oLng+2*u*t*ctrlLng+t*t*dLng+noise*0.7]);
+  }
+  return pts;
+}
+
+/* ════════════════ GEOCODING ════════════════ */
+async function geocodeCity(query) {
+  const key=(window.ORS_KEY||'').trim();
+  const q=query.trim().toLowerCase().replace(/,.*$/,'').trim();
+  if(CITY_COORDS[q]) return CITY_COORDS[q];
+  if(key && key!=='eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6ImQ2ZTJkOWJlYzJjYTQxZGE4NzVhMGRhYmY1NmM0M2EzIiwiaCI6Im11cm11cjY0In0=') {
+    try {
+      const url=`https://api.openrouteservice.org/geocode/search?api_key=${key}&text=${encodeURIComponent(query+', India')}&boundary.country=IND&size=1`;
+      const res=await fetch(url,{signal:AbortSignal.timeout(6000)});
+      if(res.ok){const j=await res.json();const f=j.features?.[0];if(f) return {lng:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]};}
+    } catch(_){}
+  }
+  for(const [name,coords] of Object.entries(CITY_COORDS)){
+    if(name.includes(q)||q.includes(name)) return coords;
+  }
+  throw new Error(`Could not find coordinates for: ${query}`);
+}
+
+/* ════════════════ ORS LIVE ROUTING ════════════════ */
+async function fetchORSRoutes(oCoord, dCoord) {
+  const key=(window.ORS_KEY||'').trim();
+  if(!key||key==='YOUR_ORS_API_KEY') throw new Error('No ORS key');
+  const body={coordinates:[[oCoord.lng,oCoord.lat],[dCoord.lng,dCoord.lat]],alternative_routes:{target_count:3,weight_factor:1.6},geometry:true,instructions:false,units:'km'};
+  const res=await fetch(`${ORS_API}/directions/driving-car/json`,{method:'POST',headers:{'Authorization':key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+  if(!res.ok) throw new Error('ORS '+res.status);
+  const j=await res.json();
+  const ROAD_NAMES=['National Highway','State Highway','Urban Road'];
+  return (j.routes||[]).slice(0,3).map((r,i)=>({
+    index:i,name:`Route ${i+1} via ${ROAD_NAMES[i]||'Road'}`,
+    distance_km:Number((r.summary?.distance||0).toFixed(1)),
+    duration_min:Math.round((r.summary?.duration||0)/60),
+    avg_speed:(()=>{const d=Number((r.summary?.distance||0).toFixed(1));const t=Math.round((r.summary?.duration||0)/60);return(d>0&&t>0)?Math.round(d/(t/60)):60;})(),
+    road_type:ROAD_NAMES[i]||'National Highway',
+    coords:(r.geometry?.coordinates||[]).map(c=>[c[1],c[0]]),
+    oCoord,dCoord,
+  }));
+}
+
+/* ════════════════ RISK SCORING ════════════════ */
+const ROAD_RISK={'Expressway':5,'National Highway':10,'State Highway':16,'Urban Road':25,'Rural Road':22};
+function timeRisk(){ const h=new Date().getHours(); return h>=22||h<5?20:h<7?10:0; }
+function calcRisk(route, alcohol) {
+  const spd=Number(route.avg_speed)||60;
+  const spdPts=spd>90?20:spd>70?12:spd>50?6:2;
+  const roadPts=ROAD_RISK[route.road_type]||14;
+  const distPts=Math.min((Number(route.distance_km)||60)/15,8);
+  const alcPts=alcohol==='Yes'?25:0;
+  return Math.min(Math.round((roadPts*0.35+spdPts*0.25+distPts*0.10+timeRisk()*0.15+alcPts)*1.5),100);
+}
+function scoreToLevel(s){ return s<=38?'LOW':s<=65?'MEDIUM':'HIGH'; }
+
+function buildRec(level, roadType, alcohol) {
+  if(alcohol==='Yes') return {vehicle:'🚕 Cab / Auto',speed_range:'DO NOT DRIVE',safety_message:'⛔ Alcohol detected — arrange alternative transport immediately.'};
+  const recs={
+    LOW:   {vehicle:'🏍️ Bike or Car',       speed_range:'Up to 80 km/h',safety_message:'🟢 Safe conditions. Follow traffic rules and wear seatbelt/helmet.'},
+    MEDIUM:{vehicle:'🚗 Car Preferred',      speed_range:'Max 55 km/h',  safety_message:'🟡 Moderate risk. Avoid overtaking; watch for road hazards.'},
+    HIGH:  {vehicle:'🚫 Avoid if possible',  speed_range:'Max 35 km/h',  safety_message:'🔴 High-risk zone. If unavoidable, drive at minimum speed with hazard lights.'},
+  };
+  const eff=(roadType==='Urban Road'&&level==='LOW')?'MEDIUM':(level||'MEDIUM');
+  return recs[eff]||recs.MEDIUM;
+}
+
+/* ════════════════ BUILD SIMULATED ROUTES ════════════════ */
+function buildSimulatedRoutes(origin, dest, alcohol, oCoord, dCoord) {
+  const seed=(origin+dest).split('').reduce((s,c)=>s+c.charCodeAt(0),0);
+  let ss=seed;
+  const rng=()=>{ss=(ss*1664525+1013904223)&0xffffffff;return (ss>>>0)/0xffffffff;};
+  const base=Math.round(60+rng()*280);
+  const variants=[
+    {road_type:'National Highway',avg_speed:85,distMult:1.00,durMult:0.85},
+    {road_type:'State Highway',   avg_speed:65,distMult:1.12,durMult:1.20},
+    {road_type:'Urban Road',      avg_speed:42,distMult:1.06,durMult:1.55},
+  ];
+  const routes=variants.map((v,i)=>{
+    const dist=Math.round(base*v.distMult);
+    const dur=Math.round(base*v.durMult);
+    const score=calcRisk({distance_km:dist,avg_speed:v.avg_speed,road_type:v.road_type},alcohol);
+    const level=scoreToLevel(score);
+    const rec=buildRec(level,v.road_type,alcohol);
+    const waypoints=(oCoord&&dCoord)?generateWaypoints(oCoord.lat,oCoord.lng,dCoord.lat,dCoord.lng,i,origin,dest):null;
+    return {index:i,name:`${origin} → ${dest} via ${v.road_type}`,distance_km:dist,duration_min:dur,avg_speed:v.avg_speed,road_type:v.road_type,risk_score:score,risk_level:level,coords:waypoints,oCoord,dCoord,recommendation:rec};
+  });
+  routes.sort((a,b)=>a.risk_score-b.risk_score);
+  return routes.map((r,i)=>({...r,tag:i===0?'SAFEST':`Route ${i+1}`,recommended:i===0}));
+}
+
+/* ════════════════ FIND ROUTES ════════════════ */
+async function findRoutes() {
+  const origin=(document.getElementById('routeOrigin').value||'').trim();
+  const dest=(document.getElementById('routeDest').value||'').trim();
+  const alcohol=document.getElementById('routeAlcohol').value;
+  if(!origin||!dest){showToast('Please enter origin and destination','#fca5a5');return;}
+
+  const btn=document.getElementById('findBtn');
+  btn.disabled=true;
+  btn.innerHTML='<div class="spinner" style="width:18px;height:18px;border-width:2px"></div> Analysing…';
+  document.getElementById('mapLoader').classList.add('show');
+  document.getElementById('routeEmpty').style.display='none';
+  document.querySelectorAll('.route-card').forEach(e=>e.remove());
+  clearRouteMap();
+
+  let oCoord, dCoord;
+  try {
+    [oCoord,dCoord]=await Promise.all([geocodeCity(origin),geocodeCity(dest)]);
+  } catch(e) {
+    oCoord={lat:20.5937+Math.random()*2,lng:78.9629+Math.random()*2};
+    dCoord={lat:20.5937+Math.random()*2,lng:78.9629+Math.random()*4};
+    showToast(`Using estimated positions for ${origin}/${dest}`,'#fcd34d');
+  }
+
+  let routes;
+  const orsKey=(window.ORS_KEY||'').trim();
+
+  try {
+    if(orsKey&&orsKey!=='YOUR_ORS_API_KEY') {
+      const orsRoutes=await fetchORSRoutes(oCoord,dCoord);
+      // For ORS routes, generate corridor waypoints too (ORS gives real geometry)
+      routes=orsRoutes.map((r,i)=>{
+        const score=calcRisk(r,alcohol);
+        const level=scoreToLevel(score);
+        // ORS coords are already [lat,lng] flipped
+        return {...r,risk_score:score,risk_level:level,recommendation:buildRec(level,r.road_type,alcohol)};
+      });
+      routes.sort((a,b)=>a.risk_score-b.risk_score);
+      routes=routes.map((r,i)=>({...r,tag:i===0?'SAFEST':`Route ${i+1}`,recommended:i===0}));
+    } else {
+      throw new Error('No ORS key');
+    }
+  } catch(e) {
+    routes=buildSimulatedRoutes(origin,dest,alcohol,oCoord,dCoord);
+  }
+
+  // Also try ML backend risk scoring
+  try {
+    const mlRes=await fetch(`${API}/route-risk`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({routes:routes.map(r=>({distance:r.distance_km,duration:r.duration_min,road_type:r.road_type,speed:r.avg_speed,alcohol:alcohol==='Yes'?1:0}))}),
+      signal:AbortSignal.timeout(5000),
+    });
+    if(mlRes.ok){
+      const ml=await mlRes.json();
+      routes=routes.map((r,i)=>{
+        const mlScore=ml[i]?.risk_score??r.risk_score;
+        const blended=Math.min(Math.round(mlScore*0.6+r.risk_score*0.4),100);
+        return {...r,risk_score:blended,risk_level:scoreToLevel(blended),recommendation:ml[i]?.recommendation||r.recommendation};
+      });
+      routes.sort((a,b)=>a.risk_score-b.risk_score);
+      routes=routes.map((r,i)=>({...r,tag:i===0?'SAFEST':`Route ${i+1}`,recommended:i===0}));
+    }
+  } catch(_){}
+
+  // Draw routes on map
+  if(leafletRouteMap&&routes.length) {
+    const drawOrder=[...routes].sort((a,b)=>b.risk_score-a.risk_score);
+    drawOrder.forEach(r=>{
+      if(!r.coords?.length) return;
+      const rc=riskColor(r.risk_level);
+      const isSafest=r.recommended;
+      if(isSafest) drawPolyline(r.coords,rc.line,12,0.15);
+      drawPolyline(r.coords,rc.line,isSafest?6:3.5,isSafest?0.95:0.6);
+    });
+    if(oCoord) addMarker(oCoord.lat,oCoord.lng,`📍 ${origin}`,'#10b981');
+    if(dCoord) addMarker(dCoord.lat,dCoord.lng,`🏁 ${dest}`,'#ef4444');
+    const allPts=routes.flatMap(r=>r.coords||[]).concat(oCoord?[[oCoord.lat,oCoord.lng]]:[],dCoord?[[dCoord.lat,dCoord.lng]]:[]);
+    if(allPts.length) leafletRouteMap.fitBounds(L.latLngBounds(allPts),{padding:[50,50]});
+    document.getElementById('routeLegend').classList.add('show');
+  }
+
+  renderRouteCards(routes);
+  showToast('Route analysis complete — green = safest');
+  document.getElementById('mapLoader').classList.remove('show');
+  btn.disabled=false;
+  btn.innerHTML='<span>🔍</span> Find Safest Route';
+}
+
+/* ════════════════ ROUTE CARDS ════════════════ */
+function renderRouteCards(routes) {
+  const container=document.getElementById('routeResults');
+  container.querySelectorAll('.route-card').forEach(e=>e.remove());
+  document.getElementById('routeEmpty').style.display='none';
+  if(!routes?.length){document.getElementById('routeEmpty').style.display='flex';return;}
+
+  routes.forEach((r,i)=>{
+    const lvl=(r.risk_level||'MEDIUM').toUpperCase();
+    const score=Math.round(r.risk_score||50);
+    const rc=riskColor(lvl);
+    const rec=r.recommendation||buildRec(lvl,r.road_type||'National Highway','No');
+    const isRec=r.recommended||i===0;
+    const card=document.createElement('div');
+    card.className=`route-card glass ${rc.card}${i===0?' active-card':''}`;
+    card.dataset.index=String(i);
+    card.innerHTML=`
+      <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.5rem;flex-wrap:wrap">
+        <span class="route-badge ${rc.badge}">${r.tag||'Route '+(i+1)}</span>
+        ${isRec?'<span class="badge-rec">✅ Recommended</span>':''}
+      </div>
+      <div class="route-name">${r.name||'Route '+(i+1)}</div>
+      <div class="route-meta">
+        <span>📏 ${r.distance_km??'—'} km</span>
+        <span>⏱️ ${r.duration_min??'—'} min</span>
+        <span>🛤️ ${r.road_type||'—'}</span>
+        <span>⚡ ~${r.avg_speed||'—'} km/h</span>
+      </div>
+      <div class="risk-bar-wrap">
+        <div class="risk-bar-label">
+          <span>Accident Risk Score</span>
+          <span style="color:${rc.line};font-weight:700">${score}/100 · ${lvl}</span>
+        </div>
+        <div class="risk-bar-track">
+          <div class="risk-bar-fill" style="width:0%;background:${rc.line}" data-target="${score}"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap;margin-top:0.5rem">
+        <span class="insight-chip rd">🛤️ ${r.road_type||'—'}</span>
+        <span class="insight-chip">⚡ ~${r.avg_speed||'—'} km/h</span>
+      </div>
+      <div class="rec-grid">
+        <div class="rec-item"><div class="rec-lbl">🚘 Vehicle</div><div class="rec-val">${rec.vehicle||'—'}</div></div>
+        <div class="rec-item"><div class="rec-lbl">⚡ Safe Speed</div><div class="rec-val">${rec.speed_range||'—'}</div></div>
+      </div>
+      <div class="safety-msg">ℹ️ ${rec.safety_message||'Drive safely.'}</div>`;
+    card.onclick=()=>{ document.querySelectorAll('.route-card').forEach((c,ci)=>c.classList.toggle('active-card',ci===i)); };
+    container.appendChild(card);
+  });
+
+  requestAnimationFrame(()=>{
+    document.querySelectorAll('.risk-bar-fill[data-target]').forEach(el=>{
+      setTimeout(()=>{ el.style.width=el.dataset.target+'%'; },100);
+    });
+  });
+}
+
+/* ════════════════ INIT ════════════════ */
+initGeoMap();
+loadDashboard();
+</script>
+</body>
+</html>
